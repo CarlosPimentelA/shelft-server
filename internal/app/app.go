@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"os"
 	"pdf-reader/internal/auth"
-	"pdf-reader/internal/handlers/books"
+	"pdf-reader/internal/handler/books"
 	"pdf-reader/internal/storage"
 
 	"github.com/clerk/clerk-sdk-go/v2"
