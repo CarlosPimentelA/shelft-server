@@ -1,0 +1,22 @@
+package dto
+
+import "time"
+
+type UserBookResponse struct {
+	ID          string    `json:"id"`
+	BookId      string    `json:"book_id"`
+	CurrentPage int       `json:"current_page"`
+	IsFavorite  bool      `json:"is_favorite"`
+	LastOpened  time.Time `json:"last_opened"`
+	Title       string    `json:"title"`
+	Author      string    `json:"author"`
+	PageCount   int       `json:"page_count"`
+}
+
+type UpdateProgressRequest struct {
+	CurrentPage string `json:"current_page"`
+}
+
+type UpdateFavoriteRequest struct {
+	IsFavorite bool `json:"is_favorite"`
+}
