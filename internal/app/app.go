@@ -31,19 +31,29 @@ func App() {
 
 	// Inicializar repositorios
 	// Configurar servicios
-	repo := repository.NewBookRepository(pool)
-	svc := service.NewBookService(repo)
-	h := handler.NewBookHandler(svc)
+	bookRepo := repository.NewBookRepository(pool)
+	userBookRepo := repository.NewUserBookRepository(pool)
+	bookService := service.NewBookService(bookRepo)
+	userBookService := service.NewUserBookService(userBookRepo)
+	bookHandler := handler.NewBookHandler(bookService)
+	userBookHandler := handler.NewUserBookHandler(userBookService)
 
 	// configurar rutas
 	mux := http.NewServeMux()
 
-	mux.Handle("GET /api/books", auth.AuthenticateHandler(h.GetBooks))
-	mux.Handle("GET /api/books/{id}", auth.AuthenticateHandler(h.GetBooks))
-	mux.Handle("POST /api/books", auth.AuthenticateHandler(h.GetBooks))
-	mux.Handle("DELETE /api/books/{id}", auth.AuthenticateHandler(h.GetBooks))
-	mux.Handle("GET /api/books/{id}/progress", auth.AuthenticateHandler(h.GetBooks))
-	mux.Handle("GET /api/books/{id}/favorite", auth.AuthenticateHandler(h.GetBooks))
+	// CRUD y funcionalidad del user book
+	mux.Handle("GET /api/user-books", auth.AuthenticateHandler(userBookHandler.GetUserBookHandler))
+	mux.Handle("GET /api/user-books/{id}", auth.AuthenticateHandler(userBookHandler.GetUserBookHandler))
+	mux.Handle("POST /api/user-books", auth.AuthenticateHandler(userBookHandler.GetUserBookHandler))
+	mux.Handle("DELETE /api/user-books/{id}", auth.AuthenticateHandler(userBookHandler.GetUserBookHandler))
+	mux.Handle("GET /api/user-books/{id}/progress", auth.AuthenticateHandler(userBookHandler.GetUserBookHandler))
+	mux.Handle("GET /api/user-books/{id}/favorite", auth.AuthenticateHandler(userBookHandler.GetUserBookHandler))
+
+	// CRUD de los book
+	mux.Handle("GET /api/books", auth.AuthenticateHandler(bookHandler.GetBooks))
+	mux.Handle("GET /api/books/{id}", auth.AuthenticateHandler(bookHandler.GetBooks))
+	mux.Handle("POST /api/books", auth.AuthenticateHandler(bookHandler.GetBooks))
+	mux.Handle("DELETE /api/books/{id}", auth.AuthenticateHandler(bookHandler.GetBooks))
 
 	// Levantar servidor
 	log.Fatal(http.ListenAndServe(":8080", mux))
