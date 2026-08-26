@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"os"
 	"pdf-reader/internal/auth"
-	"pdf-reader/internal/handler/books"
+	handler "pdf-reader/internal/handler/books"
+	"pdf-reader/internal/repository"
+	"pdf-reader/internal/service"
 	"pdf-reader/internal/storage"
 
 	"github.com/clerk/clerk-sdk-go/v2"
@@ -28,29 +30,20 @@ func App() {
 	// Configurar Storage
 
 	// Inicializar repositorios
-
 	// Configurar servicios
-
-	// Configurar middlewares
-
-	// Configurar validator
+	repo := repository.NewBookRepository(pool)
+	svc := service.NewBookService(repo)
+	h := handler.NewBookHandler(svc)
 
 	// configurar rutas
 	mux := http.NewServeMux()
 
-	mux.Handle("GET /api/books", auth.AuthenticateHandler(books.GetBooks))
-
-	mux.Handle("GET /api/books/{id}", auth.AuthenticateHandler(books.GetBookById))
-
-	mux.Handle("POST /api/books", auth.AuthenticateHandler(books.AddBook))
-
-	mux.Handle("DELETE /api/books/{id}", auth.AuthenticateHandler(books.DeleteBook))
-
-	mux.Handle("GET /api/books/{id}/progress", auth.AuthenticateHandler(books.UpdateProgressFromBook))
-
-	mux.Handle("GET /api/books/{id}/favorite", auth.AuthenticateHandler(books.ChangeToFavoriteBook))
-
-	mux.Handle("GET /api/search", auth.AuthenticateHandler(books.SearchBook))
+	mux.Handle("GET /api/books", auth.AuthenticateHandler(h.GetBooks))
+	mux.Handle("GET /api/books/{id}", auth.AuthenticateHandler(h.GetBooks))
+	mux.Handle("POST /api/books", auth.AuthenticateHandler(h.GetBooks))
+	mux.Handle("DELETE /api/books/{id}", auth.AuthenticateHandler(h.GetBooks))
+	mux.Handle("GET /api/books/{id}/progress", auth.AuthenticateHandler(h.GetBooks))
+	mux.Handle("GET /api/books/{id}/favorite", auth.AuthenticateHandler(h.GetBooks))
 
 	// Levantar servidor
 	log.Fatal(http.ListenAndServe(":8080", mux))

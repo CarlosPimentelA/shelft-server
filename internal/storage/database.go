@@ -15,16 +15,18 @@ func NewDbPool(ctx context.Context) (*pgxpool.Pool, error) {
 		return nil, fmt.Errorf("parseando configuración: %w", err)
 	}
 
-	ctxTimeout, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-
-	pool, err := pgxpool.NewWithConfig(ctxTimeout, config)
+	// Crear el pool con el contexto general de la app
+	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
 		return nil, fmt.Errorf("creando pool: %w", err)
 	}
 
-	if err := pool.Ping(ctxTimeout); err != nil {
-		pool.Close() // aquí sí cerramos, porque falló y no lo vamos a usar
+	// Timeout únicamente para la verificación inicial (Ping)
+	pingCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+
+	if err := pool.Ping(pingCtx); err != nil {
+		pool.Close()
 		return nil, fmt.Errorf("ping fallido: %w", err)
 	}
 
