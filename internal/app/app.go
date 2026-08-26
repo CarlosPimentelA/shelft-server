@@ -50,10 +50,10 @@ func App() {
 	mux.Handle("GET /api/user-books/{id}/favorite", auth.AuthenticateHandler(userBookHandler.GetUserBookHandler))
 
 	// CRUD de los book
-	mux.Handle("GET /api/books", auth.AuthenticateHandler(bookHandler.GetBooks))
-	mux.Handle("GET /api/books/{id}", auth.AuthenticateHandler(bookHandler.GetBooks))
-	mux.Handle("POST /api/books", auth.AuthenticateHandler(bookHandler.GetBooks))
-	mux.Handle("DELETE /api/books/{id}", auth.AuthenticateHandler(bookHandler.GetBooks))
+	mux.Handle("GET /api/books", auth.AuthenticateHandler(bookHandler.GetBooks))         // Get all books files
+	mux.Handle("GET /api/books/{id}", auth.AuthenticateHandler(bookHandler.GetBooks))    // Get book file by book_id
+	mux.Handle("POST /api/books", auth.AuthenticateHandler(bookHandler.GetBooks))        // Add book file to storage
+	mux.Handle("DELETE /api/books/{id}", auth.AuthenticateHandler(bookHandler.GetBooks)) // Delete book file by book_id
 
 	// Levantar servidor
 	log.Fatal(http.ListenAndServe(":8080", mux))
