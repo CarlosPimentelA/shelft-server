@@ -2,9 +2,12 @@ package repository
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"pdf-reader/internal/dto"
 	"pdf-reader/internal/model"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -68,7 +71,20 @@ func (b *BookRepositorySQL) UpdateProgressFromBook(ctx context.Context, bookId s
 }
 
 func (b *BookRepositorySQL) GetBookIdByHash(ctx context.Context, hash string) (string, error) {
-	return "", nil
+	query := `SELECT books.id FROM books WHERE hash = $1;`
+
+	var bookId string
+	err := b.db.QueryRow(ctx, query, hash).Scan(&bookId)
+
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			fmt.Print("No se encontraron libros con ese hash")
+		}
+
+		return "", err
+	}
+
+	return bookId, nil
 }
 
 func (b *BookRepositorySQL) ExistsByHash(ctx context.Context, hash string) (bool, error) {
