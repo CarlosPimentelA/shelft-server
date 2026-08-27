@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"pdf-reader/internal/dto"
 	"pdf-reader/internal/model"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -11,7 +10,7 @@ import (
 type UserBookRepository interface {
 	GetAllBooksFromUser(ctx context.Context) ([]model.Book, error)
 	GetByUserBookId(ctx context.Context, bookId string) (model.Book, error)
-	AddUserBook(ctx context.Context, bookRequest dto.CreateBookRequest) error
+	SaveUserBook(ctx context.Context, userBook model.UserBook) error
 	DeleteUserBook(ctx context.Context, bookId string) error
 	UpdateProgressFromUserBook(ctx context.Context, bookId string) error
 	ChangeToFavoriteUserBook(ctx context.Context, bookId string) error
@@ -21,9 +20,25 @@ type UserBookRepositorySQL struct {
 	db *pgxpool.Pool
 }
 
-// AddUserBook implements [UserBookRepository].
-func (u *UserBookRepositorySQL) AddUserBook(ctx context.Context, bookRequest dto.CreateBookRequest) error {
-	panic("unimplemented")
+// SaveUserBook implements [UserBookRepository].
+func (u *UserBookRepositorySQL) SaveUserBook(ctx context.Context, userBook model.UserBook) error {
+	query := `
+	INSERT INTO user_books (user_id, book_id, current_page, last_opened, is_favorite, created_at) 
+	VALUES ($1, $2, $3, $4, $5, $6);
+	`
+
+	_, err := u.db.Exec(ctx, query,
+		userBook.UserId,
+		userBook.BookId,
+		userBook.CurrentPage,
+		userBook.LastOpened,
+		userBook.IsFavorite,
+		userBook.CreatedAt)
+
+	if err != nil {
+		return err
+	}
+	return nil
 }
 
 // ChangeToFavoriteUserBook implements [UserBookRepository].

@@ -9,17 +9,19 @@ import (
 )
 
 type BookService struct {
-	repo repository.BookRepository
+	bookRepo     repository.BookRepository
+	userBookRepo repository.UserBookRepository
 }
 
-func NewBookService(repo repository.BookRepository) *BookService {
+func NewBookService(bookRepo repository.BookRepository, userBookRepo repository.UserBookRepository) *BookService {
 	return &BookService{
-		repo: repo,
+		bookRepo:     bookRepo,
+		userBookRepo: userBookRepo,
 	}
 }
 
 func (s *BookService) GetBooks(ctx context.Context) ([]model.Book, error) {
-	books, err := s.repo.GetAll(ctx)
+	books, err := s.bookRepo.GetAll(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -27,6 +29,7 @@ func (s *BookService) GetBooks(ctx context.Context) ([]model.Book, error) {
 	return books, nil
 }
 
+// Hacer refactor y sacar una funcion que me de una instancia del user book para evitar cumplir el DRY
 func (s *BookService) AddBook(ctx context.Context, bookRequest dto.CreateBookRequest, userId string) error {
 
 	// Verificar que el libro no exista en el storage
@@ -38,7 +41,7 @@ func (s *BookService) AddBook(ctx context.Context, bookRequest dto.CreateBookReq
 
 	if existsBook == true {
 		// Obtener ID del libro
-		bookId, err := s.repo.GetBookIdByHash(ctx, bookRequest.Hash)
+		bookId, err := s.bookRepo.GetBookIdByHash(ctx, bookRequest.Hash)
 		if err != nil {
 			return err
 		}
@@ -50,11 +53,11 @@ func (s *BookService) AddBook(ctx context.Context, bookRequest dto.CreateBookReq
 			LastOpened: time.Now(),
 		}
 		// Guardar el userBook
-		println(userBook)
+		s.userBookRepo.SaveUserBook(ctx, userBook)
 	}
 
 	// Obtener ID del libro
-	bookId, err := s.repo.GetBookIdByHash(ctx, bookRequest.Hash)
+	bookId, err := s.bookRepo.GetBookIdByHash(ctx, bookRequest.Hash)
 	if err != nil {
 		return err
 	}
@@ -68,12 +71,13 @@ func (s *BookService) AddBook(ctx context.Context, bookRequest dto.CreateBookReq
 
 	// Guardar el libro
 	// Guardar el userBook
-	s.repo.AddBook(ctx, bookRequest)
+	s.bookRepo.AddBook(ctx, bookRequest)
+	s.userBookRepo.SaveUserBook(ctx, userBook)
 	println(userBook)
 
 	return nil
 }
 
 func (s *BookService) isBookInStorage(ctx context.Context, bookRequest dto.CreateBookRequest) (bool, error) {
-	return s.repo.ExistsByHash(ctx, bookRequest.Hash)
+	return s.bookRepo.ExistsByHash(ctx, bookRequest.Hash)
 }
