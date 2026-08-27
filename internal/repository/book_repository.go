@@ -16,6 +16,7 @@ type BookRepository interface {
 	UpdateProgressFromBook(ctx context.Context, bookId string) error
 	ChangeToFavoriteBook(ctx context.Context, bookId string) error
 	GetBookIdByHash(ctx context.Context, hash string) (string, error)
+	ExistsByHash(ctx context.Context, hash string) (bool, error)
 }
 
 type BookRepositorySQL struct {
@@ -68,6 +69,18 @@ func (b *BookRepositorySQL) UpdateProgressFromBook(ctx context.Context, bookId s
 
 func (b *BookRepositorySQL) GetBookIdByHash(ctx context.Context, hash string) (string, error) {
 	return "", nil
+}
+
+func (b *BookRepositorySQL) ExistsByHash(ctx context.Context, hash string) (bool, error) {
+	query := `SELECT EXISTS(SELECT 1 FROM books WHERE hash = $1);`
+
+	var exists bool
+	err := b.db.QueryRow(ctx, query, hash).Scan(&exists)
+	if err != nil {
+		return false, err
+	}
+
+	return exists, nil
 }
 
 func NewBookRepository(db *pgxpool.Pool) BookRepository {

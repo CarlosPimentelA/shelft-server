@@ -30,7 +30,13 @@ func (s *BookService) GetBooks(ctx context.Context) ([]model.Book, error) {
 func (s *BookService) AddBook(ctx context.Context, bookRequest dto.CreateBookRequest, userId string) error {
 
 	// Verificar que el libro no exista en el storage
-	if isBookInStorage(bookRequest) == true {
+	existsBook, err := s.isBookInStorage(ctx, bookRequest)
+
+	if err != nil {
+		return err
+	}
+
+	if existsBook == true {
 		// Obtener ID del libro
 		bookId, err := s.repo.GetBookIdByHash(ctx, bookRequest.Hash)
 		if err != nil {
@@ -68,7 +74,6 @@ func (s *BookService) AddBook(ctx context.Context, bookRequest dto.CreateBookReq
 	return nil
 }
 
-func isBookInStorage(bookRequest dto.CreateBookRequest) bool {
-	panic("unimplemented")
-	return false
+func (s *BookService) isBookInStorage(ctx context.Context, bookRequest dto.CreateBookRequest) (bool, error) {
+	return s.repo.ExistsByHash(ctx, bookRequest.Hash)
 }
