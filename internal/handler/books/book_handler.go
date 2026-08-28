@@ -1,7 +1,9 @@
 package handler
 
 import (
+	"encoding/json"
 	"net/http"
+	"pdf-reader/internal/dto"
 	"pdf-reader/internal/service"
 )
 
@@ -19,17 +21,27 @@ func (h *BookHandler) GetBooks(w http.ResponseWriter, r *http.Request, userID st
 	h.service.GetBooks(r.Context())
 }
 
-func GetBookById(w http.ResponseWriter, r *http.Request, userID string) {
+func (h *BookHandler) GetBookById(w http.ResponseWriter, r *http.Request, userID string) {
 }
 
-func AddBook(w http.ResponseWriter, r *http.Request, userID string) {
+func (h *BookHandler) AddBook(w http.ResponseWriter, r *http.Request, userID string) {
+	defer r.Body.Close()
+
+	var bookRequest dto.CreateBookRequest
+
+	err := json.NewDecoder(r.Body).Decode(&bookRequest)
+
+	if err != nil {
+		http.Error(w, "JSON invalido: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	if err = h.service.AddBook(r.Context(), bookRequest, userID); err != nil {
+		http.Error(w, "Error al crear el libro: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusCreated)
 }
 
-func DeleteBook(w http.ResponseWriter, r *http.Request, userID string) {
-}
-
-func UpdateProgressFromBook(w http.ResponseWriter, r *http.Request, userID string) {
-}
-
-func ChangeToFavoriteBook(w http.ResponseWriter, r *http.Request, userID string) {
+func (h *BookHandler) DeleteBook(w http.ResponseWriter, r *http.Request, userID string) {
 }

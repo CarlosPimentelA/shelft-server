@@ -15,5 +15,5 @@ type BookResponse struct {
 	Title       string `json:"title"`
 	Author      string `json:"author"`
 	StoragePath string `json:"storage_path"`
-	PageCount   string `json:"page_count"`
+	PageCount   int    `json:"page_count"`
 }

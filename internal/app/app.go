@@ -31,19 +31,19 @@ func App() {
 
 	// Inicializar repositorios
 	// Configurar servicios
-	repo := repository.NewBookRepository(pool)
-	svc := service.NewBookService(repo)
-	h := handler.NewBookHandler(svc)
+	bookRepo := repository.NewBookRepository(pool)
+	userBookRepo := repository.NewUserBookRepository(pool)
+	bookService := service.NewBookService(bookRepo, userBookRepo)
+	bookHandler := handler.NewBookHandler(bookService)
 
 	// configurar rutas
 	mux := http.NewServeMux()
 
-	mux.Handle("GET /api/books", auth.AuthenticateHandler(h.GetBooks))
-	mux.Handle("GET /api/books/{id}", auth.AuthenticateHandler(h.GetBooks))
-	mux.Handle("POST /api/books", auth.AuthenticateHandler(h.GetBooks))
-	mux.Handle("DELETE /api/books/{id}", auth.AuthenticateHandler(h.GetBooks))
-	mux.Handle("GET /api/books/{id}/progress", auth.AuthenticateHandler(h.GetBooks))
-	mux.Handle("GET /api/books/{id}/favorite", auth.AuthenticateHandler(h.GetBooks))
+	// CRUD de los book
+	mux.Handle("GET /api/books", auth.AuthenticateHandler(bookHandler.GetBooks))         // Get all books files
+	mux.Handle("GET /api/books/{id}", auth.AuthenticateHandler(bookHandler.GetBooks))    // Get book file by book_id
+	mux.Handle("POST /api/books", auth.AuthenticateHandler(bookHandler.GetBooks))        // Add book file to storage
+	mux.Handle("DELETE /api/books/{id}", auth.AuthenticateHandler(bookHandler.GetBooks)) // Delete user book by book_id
 
 	// Levantar servidor
 	log.Fatal(http.ListenAndServe(":8080", mux))
