@@ -73,7 +73,6 @@ func (s *BookService) AddBook(ctx context.Context, bookRequest dto.CreateBookReq
 	// Guardar el userBook
 	s.bookRepo.AddBook(ctx, bookRequest)
 	s.userBookRepo.SaveUserBook(ctx, userBook)
-	println(userBook)
 
 	return nil
 }

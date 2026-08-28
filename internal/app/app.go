@@ -43,7 +43,7 @@ func App() {
 	mux.Handle("GET /api/books", auth.AuthenticateHandler(bookHandler.GetBooks))         // Get all books files
 	mux.Handle("GET /api/books/{id}", auth.AuthenticateHandler(bookHandler.GetBooks))    // Get book file by book_id
 	mux.Handle("POST /api/books", auth.AuthenticateHandler(bookHandler.GetBooks))        // Add book file to storage
-	mux.Handle("DELETE /api/books/{id}", auth.AuthenticateHandler(bookHandler.GetBooks)) // Delete book file by book_id
+	mux.Handle("DELETE /api/books/{id}", auth.AuthenticateHandler(bookHandler.GetBooks)) // Delete user book by book_id
 
 	// Levantar servidor
 	log.Fatal(http.ListenAndServe(":8080", mux))
