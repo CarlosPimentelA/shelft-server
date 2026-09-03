@@ -3,20 +3,23 @@ package storage
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 )
 
 type StorageClient struct {
-	s3     *s3.Client
-	bucket string
+	s3                    *s3.Client
+	bucket                string
+	transfermanagerClient *transfermanager.Client
 }
 
-func NewS3Client(ctx context.Context, bucket string) (*StorageClient, error) {
+func NewStorageClient(ctx context.Context, bucket string) (*StorageClient, error) {
 	cfg, err := config.LoadDefaultConfig(ctx,
 		config.WithRegion(os.Getenv("DB_REGION")),
 		config.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(os.Getenv("SECRET_ID_SUPABASE_S3"), os.Getenv("SECRET_ACCESS_SUPABASE_S3"), "")))
@@ -32,5 +35,29 @@ func NewS3Client(ctx context.Context, bucket string) (*StorageClient, error) {
 		o.UsePathStyle = true
 	})
 
-	return &StorageClient{s3: s3Client, bucket: bucket}, nil
+	tmClient := transfermanager.New(s3Client, func(o *transfermanager.Options) {
+		o.PartSizeBytes = 64 * 1024 * 1024
+		o.Concurrency = 3
+	})
+
+	return &StorageClient{s3: s3Client, bucket: bucket, transfermanagerClient: tmClient}, nil
+}
+
+func (s *StorageClient) UploadFile(ctx context.Context, file io.Reader, destinationObject string) error {
+	tmClient := transfermanager.New(s.s3, func(o *transfermanager.Options) {
+		o.PartSizeBytes = 64 * 1024 * 1024
+		o.Concurrency = 3
+	})
+
+	_, err := tmClient.UploadObject(ctx, &transfermanager.UploadObjectInput{
+		Bucket: aws.String(os.Getenv("S3_BUCKET")),
+		Key:    aws.String(destinationObject),
+		Body:   file,
+	})
+
+	if err != nil {
+		return err
+	}
+
+	return nil
 }

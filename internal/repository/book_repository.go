@@ -14,7 +14,7 @@ import (
 type BookRepository interface {
 	GetAll(ctx context.Context) ([]model.Book, error)
 	GetByBookId(ctx context.Context, bookId string) (model.Book, error)
-	AddBook(ctx context.Context, bookRequest dto.CreateBookRequest)
+	AddBook(ctx context.Context, bookRequest dto.CreateBookRequest, id string)
 	DeleteBook(ctx context.Context, bookId string) error
 	UpdateProgressFromBook(ctx context.Context, bookId string) error
 	ChangeToFavoriteBook(ctx context.Context, bookId string) error
@@ -27,13 +27,13 @@ type BookRepositorySQL struct {
 }
 
 // AddBook implements [BookRepository].
-func (b *BookRepositorySQL) AddBook(ctx context.Context, bookRequest dto.CreateBookRequest) {
+func (b *BookRepositorySQL) AddBook(ctx context.Context, bookRequest dto.CreateBookRequest, id string) {
 	query := `
-	INSERT INTO books (title, hash, author, page_count, storage_path) 
-	VALUES ($1, $2, $3, $4, $5);
+	INSERT INTO books (id, title, hash, author, page_count, storage_path) 
+	VALUES ($1, $2, $3, $4, $5, $6);
 	`
 
-	b.db.QueryRow(ctx, query, bookRequest.Title, bookRequest.Hash, bookRequest.Author, bookRequest.PageCount, bookRequest.StoragePath)
+	b.db.QueryRow(ctx, query, id, bookRequest.Title, bookRequest.Hash, bookRequest.Author, bookRequest.PageCount, bookRequest.StoragePath)
 }
 
 // ChangeToFavoriteBook implements [BookRepository].

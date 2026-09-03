@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -28,12 +29,17 @@ func App() {
 	defer pool.Close()
 
 	// Configurar Storage
+	storage, err := storage.NewStorageClient(context.TODO(), os.Getenv("S3_BUCKET"))
 
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
 	// Inicializar repositorios
 	// Configurar servicios
 	bookRepo := repository.NewBookRepository(pool)
 	userBookRepo := repository.NewUserBookRepository(pool)
-	bookService := service.NewBookService(bookRepo, userBookRepo)
+	bookService := service.NewBookService(bookRepo, userBookRepo, *storage)
 	bookHandler := handler.NewBookHandler(bookService)
 
 	// configurar rutas
