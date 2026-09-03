@@ -5,18 +5,23 @@ import (
 	"pdf-reader/internal/dto"
 	"pdf-reader/internal/model"
 	"pdf-reader/internal/repository"
+	"pdf-reader/internal/storage"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 type BookService struct {
 	bookRepo     repository.BookRepository
 	userBookRepo repository.UserBookRepository
+	storage      storage.StorageClient
 }
 
-func NewBookService(bookRepo repository.BookRepository, userBookRepo repository.UserBookRepository) *BookService {
+func NewBookService(bookRepo repository.BookRepository, userBookRepo repository.UserBookRepository, storage storage.StorageClient) *BookService {
 	return &BookService{
 		bookRepo:     bookRepo,
 		userBookRepo: userBookRepo,
+		storage:      storage,
 	}
 }
 
@@ -71,7 +76,7 @@ func (s *BookService) AddBook(ctx context.Context, bookRequest dto.CreateBookReq
 
 	// Guardar el libro
 	// Guardar el userBook
-	s.bookRepo.AddBook(ctx, bookRequest)
+	s.bookRepo.AddBook(ctx, bookRequest, uuid.New().String())
 	s.userBookRepo.SaveUserBook(ctx, userBook)
 
 	return nil
