@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
+	"path/filepath"
 	"pdf-reader/internal/dto"
 	"pdf-reader/internal/model"
 	"pdf-reader/internal/repository"
@@ -13,6 +14,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/pdfcpu/pdfcpu/pkg/api"
+	pdfmodel "github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 )
 
 type BookService struct {
@@ -42,6 +45,9 @@ func (s *BookService) GetBooks(ctx context.Context) ([]model.Book, error) {
 func (s *BookService) AddBook(ctx context.Context, bookRequest dto.CreateBookRequest, userId string, file io.ReadSeeker) error {
 
 	bookHash, err := getBookHash(file)
+	storagePath := generateS3Key(userId, bookHash, bookRequest.Title)
+	pageCount, err := getPageCount(file)
+
 	if err != nil {
 		return err
 	}
@@ -92,7 +98,7 @@ func (s *BookService) AddBook(ctx context.Context, bookRequest dto.CreateBookReq
 	// Guardar el userBook
 	// Guardar el file
 	s.storage.UploadFile(ctx, file, id)
-	s.bookRepo.AddBook(ctx, bookRequest, id, bookHash)
+	s.bookRepo.AddBook(ctx, bookRequest, id, bookHash, pageCount, storagePath)
 	s.userBookRepo.SaveUserBook(ctx, userBook)
 
 	return nil
@@ -110,4 +116,18 @@ func getBookHash(file io.Reader) (string, error) {
 	}
 
 	return hex.EncodeToString(hasher.Sum(nil)), nil
+}
+
+func generateS3Key(userID, hash, filename string) string {
+	ext := filepath.Ext(filename) // .pdf
+	return fmt.Sprintf("books/%s/%s%s", userID, hash, ext)
+}
+
+func getPageCount(file io.ReadSeeker) (int, error) {
+	conf := pdfmodel.NewDefaultConfiguration()
+	count, err := api.PageCount(file, conf) // o similar según versión
+	if err != nil {
+		return 0, fmt.Errorf("error contando páginas: %w", err)
+	}
+	return count, err
 }
