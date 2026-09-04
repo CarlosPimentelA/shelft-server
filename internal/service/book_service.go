@@ -2,6 +2,9 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
 	"io"
 	"pdf-reader/internal/dto"
 	"pdf-reader/internal/model"
@@ -36,9 +39,17 @@ func (s *BookService) GetBooks(ctx context.Context) ([]model.Book, error) {
 }
 
 // Hacer refactor y sacar una funcion que me de una instancia del user book para evitar cumplir el DRY
-func (s *BookService) AddBook(ctx context.Context, bookRequest dto.CreateBookRequest, userId string, file io.Reader) error {
+func (s *BookService) AddBook(ctx context.Context, bookRequest dto.CreateBookRequest, userId string, file io.ReadSeeker) error {
 
-	var bookHash string
+	bookHash, err := getBookHash(file)
+	if err != nil {
+		return err
+	}
+
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return fmt.Errorf("error reseteando archivo: %w", err)
+	}
+
 	// Verificar que el libro no exista en el storage
 	existsBook, err := s.isBookInStorage(ctx, bookHash)
 
@@ -92,5 +103,11 @@ func (s *BookService) isBookInStorage(ctx context.Context, hash string) (bool, e
 }
 
 func getBookHash(file io.Reader) (string, error) {
-	return "", nil
+	hasher := sha256.New()
+
+	if _, err := io.Copy(hasher, file); err != nil {
+		return "", fmt.Errorf("error calculando hash: %w", err)
+	}
+
+	return hex.EncodeToString(hasher.Sum(nil)), nil
 }
