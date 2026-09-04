@@ -14,9 +14,13 @@ type UserBookResponse struct {
 }
 
 type UpdateProgressRequest struct {
-	CurrentPage string `json:"current_page"`
+	CurrentPage int `json:"current_page"`
 }
 
-type UpdateFavoriteRequest struct {
+type UpdateProgressResponse struct {
+	CurrentPage int `json:"current_page"`
+}
+
+type UpdateFavoriteResponse struct {
 	IsFavorite bool `json:"is_favorite"`
 }
