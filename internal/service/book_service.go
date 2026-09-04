@@ -45,7 +45,13 @@ func (s *BookService) GetBooks(ctx context.Context) ([]model.Book, error) {
 func (s *BookService) AddBook(ctx context.Context, bookRequest dto.CreateBookRequest, userId string, file io.ReadSeeker) error {
 
 	bookHash, err := getBookHash(file)
+
+	if err != nil {
+		return err
+	}
+
 	storagePath := generateS3Key(userId, bookHash, bookRequest.Title)
+
 	pageCount, err := getPageCount(file)
 
 	if err != nil {
@@ -81,10 +87,7 @@ func (s *BookService) AddBook(ctx context.Context, bookRequest dto.CreateBookReq
 	}
 
 	// Obtener ID del libro
-	bookId, err := s.bookRepo.GetBookIdByHash(ctx, bookHash)
-	if err != nil {
-		return err
-	}
+	bookId := uuid.New().String()
 
 	// Crear una instancia del usuario para ese libro
 	userBook := model.UserBook{
@@ -93,12 +96,11 @@ func (s *BookService) AddBook(ctx context.Context, bookRequest dto.CreateBookReq
 		LastOpened: time.Now(),
 	}
 
-	id := uuid.New().String()
 	// Guardar el libro
 	// Guardar el userBook
 	// Guardar el file
-	s.storage.UploadFile(ctx, file, id)
-	s.bookRepo.AddBook(ctx, bookRequest, id, bookHash, pageCount, storagePath)
+	s.storage.UploadFile(ctx, file, bookId)
+	s.bookRepo.AddBook(ctx, bookRequest, bookId, bookHash, pageCount, storagePath)
 	s.userBookRepo.SaveUserBook(ctx, userBook)
 
 	return nil
