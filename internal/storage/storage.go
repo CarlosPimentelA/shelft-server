@@ -43,13 +43,11 @@ func NewStorageClient(ctx context.Context, bucket string) (*StorageClient, error
 	return &StorageClient{s3: s3Client, bucket: bucket, transfermanagerClient: tmClient}, nil
 }
 
-func (s *StorageClient) UploadFile(ctx context.Context, file io.Reader, destinationObject string) error {
+func (s *StorageClient) UploadFile(ctx context.Context, file io.Reader, key string) error {
 	tmClient := transfermanager.New(s.s3, func(o *transfermanager.Options) {
 		o.PartSizeBytes = 64 * 1024 * 1024
 		o.Concurrency = 3
 	})
-
-	key := fmt.Sprintf("%s.pdf", destinationObject)
 
 	_, err := tmClient.UploadObject(ctx, &transfermanager.UploadObjectInput{
 		Bucket: aws.String(os.Getenv("S3_BUCKET")),

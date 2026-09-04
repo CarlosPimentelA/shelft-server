@@ -99,7 +99,7 @@ func (s *BookService) AddBook(ctx context.Context, bookRequest dto.CreateBookReq
 	// Guardar el libro
 	// Guardar el userBook
 	// Guardar el file
-	s.storage.UploadFile(ctx, file, bookId)
+	s.storage.UploadFile(ctx, file, storagePath)
 	s.bookRepo.AddBook(ctx, bookRequest, bookId, bookHash, pageCount, storagePath)
 	s.userBookRepo.SaveUserBook(ctx, userBook)
 
