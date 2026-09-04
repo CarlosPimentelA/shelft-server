@@ -99,3 +99,11 @@ func (h *BookHandler) DeleteBook(w http.ResponseWriter, r *http.Request, userID 
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+func (h *BookHandler) ToggleFavorites(w http.ResponseWriter, r *http.Request, userID string) {
+
+}
+
+func (h *BookHandler) UpdateProgress(w http.ResponseWriter, r *http.Request, userID string) {
+
+}

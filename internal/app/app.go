@@ -49,6 +49,8 @@ func App() {
 	mux.Handle("GET /api/books/{id}", auth.AuthenticateHandler(bookHandler.GetBookById))
 	mux.Handle("POST /api/books", auth.AuthenticateHandler(bookHandler.AddBook))
 	mux.Handle("DELETE /api/books/{id}", auth.AuthenticateHandler(bookHandler.DeleteBook))
+	mux.Handle("PATCH /api/books/{id}/favorites", auth.AuthenticateHandler(bookHandler.ToggleFavorites))
+	mux.Handle("PATCH /api/books/{id}/progress", auth.AuthenticateHandler(bookHandler.UpdateProgress))
 
 	// Levantar servidor
 	log.Fatal(http.ListenAndServe(":8080", mux))
