@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 	"pdf-reader/internal/dto"
 	"pdf-reader/internal/service"
@@ -25,19 +26,41 @@ func (h *BookHandler) GetBookById(w http.ResponseWriter, r *http.Request, userID
 }
 
 func (h *BookHandler) AddBook(w http.ResponseWriter, r *http.Request, userID string) {
+
+	r.Body = http.MaxBytesReader(w, r.Body, 150*1024*1024)
 	defer r.Body.Close()
 
+	if err := r.ParseMultipartForm(32 << 20); err != nil { // 32MB en memoria, resto a disco temporal
+		http.Error(w, "Formulario inválido o archivo demasiado grande", http.StatusBadRequest)
+		return
+	}
+
+	if r.MultipartForm != nil {
+		defer r.MultipartForm.RemoveAll()
+	}
+
 	var bookRequest dto.CreateBookRequest
-
-	err := json.NewDecoder(r.Body).Decode(&bookRequest)
-
-	if err != nil {
+	if err := json.Unmarshal([]byte(r.FormValue("data")), &bookRequest); err != nil {
 		http.Error(w, "JSON invalido: "+err.Error(), http.StatusBadRequest)
 		return
 	}
 
-	if err = h.service.AddBook(r.Context(), bookRequest, userID); err != nil {
-		http.Error(w, "Error al crear el libro: "+err.Error(), http.StatusInternalServerError)
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		http.Error(w, "Archivo no proporcionado", http.StatusBadRequest)
+		return
+	}
+	defer file.Close()
+
+	if header.Header.Get("Content-Type") != "application/pdf" {
+		http.Error(w, "Solo se permiten archivos PDF", http.StatusUnsupportedMediaType)
+		return
+	}
+
+	err = h.service.AddBook(r.Context(), bookRequest, userID, file)
+	if err != nil {
+		log.Printf("error al crear libro para user %s: %v", userID, err)
+		http.Error(w, "Error al crear el libro", http.StatusInternalServerError)
 		return
 	}
 	w.WriteHeader(http.StatusCreated)
