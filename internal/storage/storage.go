@@ -50,7 +50,7 @@ func (s *StorageClient) UploadFile(ctx context.Context, file io.Reader, key stri
 	})
 
 	_, err := tmClient.UploadObject(ctx, &transfermanager.UploadObjectInput{
-		Bucket: aws.String(os.Getenv("S3_BUCKET")),
+		Bucket: &s.bucket,
 		Key:    aws.String(key),
 		Body:   file,
 	})
@@ -59,5 +59,17 @@ func (s *StorageClient) UploadFile(ctx context.Context, file io.Reader, key stri
 		return err
 	}
 
+	return nil
+}
+
+func (s *StorageClient) DeleteFile(ctx context.Context, storagePath string) error {
+	_, err := s.s3.DeleteObject(ctx, &s3.DeleteObjectInput{
+		Bucket: &s.bucket,
+		Key:    &storagePath,
+	})
+
+	if err != nil {
+		return err
+	}
 	return nil
 }

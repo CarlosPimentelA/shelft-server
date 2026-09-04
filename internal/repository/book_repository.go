@@ -14,8 +14,8 @@ import (
 type BookRepository interface {
 	GetAll(ctx context.Context) ([]model.Book, error)
 	GetByBookId(ctx context.Context, bookId string) (model.Book, error)
-	AddBook(ctx context.Context, bookRequest dto.CreateBookRequest, id string, hash string, page_count int, storage_path string)
-	DeleteBook(ctx context.Context, bookId string) error
+	AddBook(ctx context.Context, bookRequest dto.CreateBookRequest, id string, hash string, pageCount int, storagePath string) error
+	DeleteBook(ctx context.Context, storagePath string) error
 	UpdateProgressFromBook(ctx context.Context, bookId string) error
 	ChangeToFavoriteBook(ctx context.Context, bookId string) error
 	GetBookIdByHash(ctx context.Context, hash string) (string, error)
@@ -27,13 +27,19 @@ type BookRepositorySQL struct {
 }
 
 // AddBook implements [BookRepository].
-func (b *BookRepositorySQL) AddBook(ctx context.Context, bookRequest dto.CreateBookRequest, id string, hash string, page_count int, storage_path string) {
+func (b *BookRepositorySQL) AddBook(ctx context.Context, bookRequest dto.CreateBookRequest, id string, hash string, pageCount int, storagePath string) error {
 	query := `
 	INSERT INTO books (id, title, hash, author, page_count, storage_path) 
 	VALUES ($1, $2, $3, $4, $5, $6);
 	`
 
-	b.db.QueryRow(ctx, query, id, bookRequest.Title, hash, bookRequest.Author, page_count, storage_path)
+	_, err := b.db.Exec(ctx, query, id, bookRequest.Title, hash, bookRequest.Author, pageCount, storagePath)
+
+	if err != nil {
+		return err
+	}
+
+	return nil
 }
 
 // ChangeToFavoriteBook implements [BookRepository].
@@ -42,8 +48,18 @@ func (b *BookRepositorySQL) ChangeToFavoriteBook(ctx context.Context, bookId str
 }
 
 // DeleteBook implements [BookRepository].
-func (b *BookRepositorySQL) DeleteBook(ctx context.Context, bookId string) error {
-	panic("unimplemented")
+func (b *BookRepositorySQL) DeleteBook(ctx context.Context, storagePath string) error {
+	query := `
+	DELETE FROM books WHERE storage_path = $1
+	`
+
+	_, err := b.db.Exec(ctx, query, storagePath)
+
+	if err != nil {
+		return err
+	}
+
+	return nil
 }
 
 // GetAll implements [BookRepository].
@@ -52,12 +68,17 @@ func (b *BookRepositorySQL) GetAll(ctx context.Context) ([]model.Book, error) {
 	SELECT * FROM books;
 	`
 
-	_, err := b.db.Query(ctx, query)
+	rows, err := b.db.Query(ctx, query)
 	if err != nil {
 		return nil, err
 	}
 
-	return []model.Book{}, nil
+	books, err := pgx.CollectRows(rows, pgx.RowToStructByName[model.Book])
+	if err != nil {
+		return nil, fmt.Errorf("error collecting book rows: %w", err)
+	}
+
+	return books, nil
 }
 
 // GetByBookId implements [BookRepository].
