@@ -17,6 +17,6 @@ type UpdateProgressRequest struct {
 	CurrentPage string `json:"current_page"`
 }
 
-type UpdateFavoriteRequest struct {
+type UpdateFavoriteResponse struct {
 	IsFavorite bool `json:"is_favorite"`
 }

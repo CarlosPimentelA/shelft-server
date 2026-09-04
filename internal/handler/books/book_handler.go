@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"pdf-reader/internal/dto"
 	"pdf-reader/internal/service"
+
+	"github.com/jackc/pgx/v5"
 )
 
 type BookHandler struct {
@@ -101,7 +103,21 @@ func (h *BookHandler) DeleteBook(w http.ResponseWriter, r *http.Request, userID 
 }
 
 func (h *BookHandler) ToggleFavorites(w http.ResponseWriter, r *http.Request, userID string) {
+	favorite, err := h.service.ToggleFavorites(r.Context(), userID, r.PathValue("id"))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			http.Error(w, "book not found", http.StatusNotFound)
+			return
+		}
+		log.Printf("failed to toggle favorite: %v", err)
+		http.Error(w, "failed to toggle favorite", http.StatusInternalServerError)
+		return
+	}
 
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(dto.UpdateFavoriteResponse{IsFavorite: favorite}); err != nil {
+		log.Printf("failed to encode favorite response: %v", err)
+	}
 }
 
 func (h *BookHandler) UpdateProgress(w http.ResponseWriter, r *http.Request, userID string) {

@@ -165,3 +165,7 @@ func (s *BookService) DeleteBook(ctx context.Context, userBookId string) error {
 func (s *BookService) GetBookById(ctx context.Context, userBookId string, userID string) (dto.UserBookResponse, error) {
 	return s.userBookRepo.GetUserBookByBookId(ctx, userBookId, userID)
 }
+
+func (s *BookService) ToggleFavorites(ctx context.Context, userId string, userBookId string) (bool, error) {
+	return s.userBookRepo.ToggleFavorites(ctx, userId, userBookId)
+}

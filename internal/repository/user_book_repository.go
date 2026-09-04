@@ -19,10 +19,29 @@ type UserBookRepository interface {
 	ChangeToFavoriteUserBook(ctx context.Context, userBookId string) error
 	GetBookIdFromStoragePath(ctx context.Context, storagePath string) (string, error)
 	GetUserBookByBookId(ctx context.Context, userBookId string, userID string) (dto.UserBookResponse, error)
+	ToggleFavorites(ctx context.Context, userId string, userBookId string) (bool, error)
 }
 
 type UserBookRepositorySQL struct {
 	db *pgxpool.Pool
+}
+
+// ToggleFavorites implements [UserBookRepository].
+func (u *UserBookRepositorySQL) ToggleFavorites(ctx context.Context, userId string, userBookId string) (bool, error) {
+	query := `
+	UPDATE user_books
+	SET is_favorite = NOT is_favorite
+	WHERE id = $1 AND user_id = $2
+	RETURNING is_favorite
+	`
+
+	var isFavorite bool
+	err := u.db.QueryRow(ctx, query, userBookId, userId).Scan(&isFavorite)
+	if err != nil {
+		return false, err
+	}
+
+	return isFavorite, nil
 }
 
 func (u *UserBookRepositorySQL) GetUserBookByBookId(ctx context.Context, userBookId string, userID string) (dto.UserBookResponse, error) {
