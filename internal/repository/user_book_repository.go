@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"fmt"
+	"pdf-reader/internal/dto"
 	"pdf-reader/internal/model"
 
 	"github.com/jackc/pgx/v5"
@@ -10,17 +11,40 @@ import (
 )
 
 type UserBookRepository interface {
-	GetAllBooksFromUser(ctx context.Context, userId string) ([]model.Book, error)
-	GetByUserBookId(ctx context.Context, bookId string) (model.Book, error)
+	GetAllBooksFromUser(ctx context.Context, userId string) ([]model.UserBook, error)
+	GetByUserBookId(ctx context.Context, userBookId string) (model.UserBook, error)
 	SaveUserBook(ctx context.Context, userBook model.UserBook) error
 	DeleteUserBook(ctx context.Context, userBookId string) error
 	UpdateProgressFromUserBook(ctx context.Context, userBookId string) error
 	ChangeToFavoriteUserBook(ctx context.Context, userBookId string) error
 	GetBookIdFromStoragePath(ctx context.Context, storagePath string) (string, error)
+	GetUserBookByBookId(ctx context.Context, userBookId string, userID string) (dto.UserBookResponse, error)
 }
 
 type UserBookRepositorySQL struct {
 	db *pgxpool.Pool
+}
+
+func (u *UserBookRepositorySQL) GetUserBookByBookId(ctx context.Context, userBookId string, userID string) (dto.UserBookResponse, error) {
+	query := `
+	SELECT ub.id, ub.book_id, ub.current_page, ub.is_favorite, ub.last_opened,
+	       b.title, b.author, b.page_count
+	FROM user_books ub
+	JOIN books b ON b.id = ub.book_id
+	WHERE ub.id = $1 AND ub.user_id = $2
+	`
+
+	rows, err := u.db.Query(ctx, query, userBookId, userID)
+	if err != nil {
+		return dto.UserBookResponse{}, err
+	}
+
+	userBook, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[dto.UserBookResponse])
+	if err != nil {
+		return dto.UserBookResponse{}, err
+	}
+
+	return userBook, nil
 }
 
 // SaveUserBook implements [UserBookRepository].
@@ -64,7 +88,7 @@ func (u *UserBookRepositorySQL) DeleteUserBook(ctx context.Context, userBookId s
 }
 
 // GetAllBooksFromUser implements [UserBookRepository].
-func (u *UserBookRepositorySQL) GetAllBooksFromUser(ctx context.Context, userId string) ([]model.Book, error) {
+func (u *UserBookRepositorySQL) GetAllBooksFromUser(ctx context.Context, userId string) ([]model.UserBook, error) {
 	query := `
 	SELECT * FROM books WHERE user_id = $1;
 	`
@@ -74,7 +98,7 @@ func (u *UserBookRepositorySQL) GetAllBooksFromUser(ctx context.Context, userId 
 		return nil, err
 	}
 
-	books, err := pgx.CollectRows(rows, pgx.RowToStructByName[model.Book])
+	books, err := pgx.CollectRows(rows, pgx.RowToStructByName[model.UserBook])
 	if err != nil {
 		return nil, fmt.Errorf("error collecting book rows: %w", err)
 	}
@@ -83,8 +107,19 @@ func (u *UserBookRepositorySQL) GetAllBooksFromUser(ctx context.Context, userId 
 }
 
 // GetByUserBookId implements [UserBookRepository].
-func (u *UserBookRepositorySQL) GetByUserBookId(ctx context.Context, bookId string) (model.Book, error) {
-	panic("unimplemented")
+func (u *UserBookRepositorySQL) GetByUserBookId(ctx context.Context, userBookId string) (model.UserBook, error) {
+	query := `
+	SELECT *
+	FROM user_books 
+	WHERE id = $1
+	`
+	var userBook model.UserBook
+	err := u.db.QueryRow(ctx, query, userBookId).Scan(&userBook)
+	if err != nil {
+		return model.UserBook{}, err
+	}
+
+	return userBook, nil
 }
 
 // UpdateProgressFromUserBook implements [UserBookRepository].

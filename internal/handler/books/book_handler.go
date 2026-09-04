@@ -1,7 +1,9 @@
 package handler
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"pdf-reader/internal/dto"
@@ -19,7 +21,7 @@ func NewBookHandler(service *service.BookService) *BookHandler {
 }
 
 func (h *BookHandler) GetBooks(w http.ResponseWriter, r *http.Request, userID string) {
-	books, err := h.service.GetBooks(r.Context(), userID)
+	books, err := h.service.GetBooksFromUser(r.Context(), userID)
 	if err != nil {
 		log.Printf("failed to get books: userId=%s err=%v", userID, err)
 		http.Error(w, "failed to get books", http.StatusInternalServerError)
@@ -33,6 +35,20 @@ func (h *BookHandler) GetBooks(w http.ResponseWriter, r *http.Request, userID st
 }
 
 func (h *BookHandler) GetBookById(w http.ResponseWriter, r *http.Request, userID string) {
+	userBook, err := h.service.GetBookById(r.Context(), r.PathValue("id"), userID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) { // o tu error propio de "not found"
+			http.Error(w, "book not found", http.StatusNotFound)
+			return
+		}
+		http.Error(w, "failed to get book", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(userBook); err != nil {
+		log.Printf("failed to encode book response: %v", err)
+	}
 }
 
 func (h *BookHandler) AddBook(w http.ResponseWriter, r *http.Request, userID string) {
