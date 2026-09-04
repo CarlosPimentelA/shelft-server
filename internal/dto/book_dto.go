@@ -6,7 +6,6 @@ type CreateBookRequest struct {
 	Title       string `json:"title"`
 	Author      string `json:"author"`
 	StoragePath string `json:"storage_path"`
-	Hash        string `json:"hash"`
 	PageCount   int    `json:"page_count"`
 }
 

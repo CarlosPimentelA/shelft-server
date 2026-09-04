@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"io"
 	"pdf-reader/internal/dto"
 	"pdf-reader/internal/model"
 	"pdf-reader/internal/repository"
@@ -35,10 +36,11 @@ func (s *BookService) GetBooks(ctx context.Context) ([]model.Book, error) {
 }
 
 // Hacer refactor y sacar una funcion que me de una instancia del user book para evitar cumplir el DRY
-func (s *BookService) AddBook(ctx context.Context, bookRequest dto.CreateBookRequest, userId string) error {
+func (s *BookService) AddBook(ctx context.Context, bookRequest dto.CreateBookRequest, userId string, file io.Reader) error {
 
+	var bookHash string
 	// Verificar que el libro no exista en el storage
-	existsBook, err := s.isBookInStorage(ctx, bookRequest)
+	existsBook, err := s.isBookInStorage(ctx, bookHash)
 
 	if err != nil {
 		return err
@@ -46,7 +48,7 @@ func (s *BookService) AddBook(ctx context.Context, bookRequest dto.CreateBookReq
 
 	if existsBook == true {
 		// Obtener ID del libro
-		bookId, err := s.bookRepo.GetBookIdByHash(ctx, bookRequest.Hash)
+		bookId, err := s.bookRepo.GetBookIdByHash(ctx, bookHash)
 		if err != nil {
 			return err
 		}
@@ -62,7 +64,7 @@ func (s *BookService) AddBook(ctx context.Context, bookRequest dto.CreateBookReq
 	}
 
 	// Obtener ID del libro
-	bookId, err := s.bookRepo.GetBookIdByHash(ctx, bookRequest.Hash)
+	bookId, err := s.bookRepo.GetBookIdByHash(ctx, bookHash)
 	if err != nil {
 		return err
 	}
@@ -74,14 +76,21 @@ func (s *BookService) AddBook(ctx context.Context, bookRequest dto.CreateBookReq
 		LastOpened: time.Now(),
 	}
 
+	id := uuid.New().String()
 	// Guardar el libro
 	// Guardar el userBook
-	s.bookRepo.AddBook(ctx, bookRequest, uuid.New().String())
+	// Guardar el file
+	s.storage.UploadFile(ctx, file, id)
+	s.bookRepo.AddBook(ctx, bookRequest, id, bookHash)
 	s.userBookRepo.SaveUserBook(ctx, userBook)
 
 	return nil
 }
 
-func (s *BookService) isBookInStorage(ctx context.Context, bookRequest dto.CreateBookRequest) (bool, error) {
-	return s.bookRepo.ExistsByHash(ctx, bookRequest.Hash)
+func (s *BookService) isBookInStorage(ctx context.Context, hash string) (bool, error) {
+	return s.bookRepo.ExistsByHash(ctx, hash)
+}
+
+func getBookHash(file io.Reader) (string, error) {
+	return "", nil
 }

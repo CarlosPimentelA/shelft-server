@@ -49,9 +49,11 @@ func (s *StorageClient) UploadFile(ctx context.Context, file io.Reader, destinat
 		o.Concurrency = 3
 	})
 
+	key := fmt.Sprintf("%s.pdf", destinationObject)
+
 	_, err := tmClient.UploadObject(ctx, &transfermanager.UploadObjectInput{
 		Bucket: aws.String(os.Getenv("S3_BUCKET")),
-		Key:    aws.String(destinationObject),
+		Key:    aws.String(key),
 		Body:   file,
 	})
 
