@@ -19,7 +19,17 @@ func NewBookHandler(service *service.BookService) *BookHandler {
 }
 
 func (h *BookHandler) GetBooks(w http.ResponseWriter, r *http.Request, userID string) {
-	h.service.GetBooks(r.Context())
+	books, err := h.service.GetBooks(r.Context(), userID)
+	if err != nil {
+		log.Printf("failed to get books: userId=%s err=%v", userID, err)
+		http.Error(w, "failed to get books", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(books); err != nil {
+		log.Printf("failed to encode books response: %v", err)
+	}
 }
 
 func (h *BookHandler) GetBookById(w http.ResponseWriter, r *http.Request, userID string) {
@@ -67,4 +77,9 @@ func (h *BookHandler) AddBook(w http.ResponseWriter, r *http.Request, userID str
 }
 
 func (h *BookHandler) DeleteBook(w http.ResponseWriter, r *http.Request, userID string) {
+	if err := h.service.DeleteBook(r.Context(), r.PathValue("id")); err != nil {
+		http.Error(w, "failed to delete book", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

@@ -32,12 +32,12 @@ func NewBookService(bookRepo repository.BookRepository, userBookRepo repository.
 	}
 }
 
-func (s *BookService) GetBooks(ctx context.Context) ([]model.Book, error) {
-	books, err := s.bookRepo.GetAll(ctx)
+func (s *BookService) GetBooks(ctx context.Context, userId string) ([]model.Book, error) {
+	books, err := s.userBookRepo.GetAllBooksFromUser(ctx, userId)
 	if err != nil {
 		return nil, err
 	}
-	println("books")
+
 	return books, nil
 }
 
@@ -132,4 +132,18 @@ func getPageCount(file io.ReadSeeker) (int, error) {
 		return 0, fmt.Errorf("error contando páginas: %w", err)
 	}
 	return count, err
+}
+
+func (s *BookService) getBookIdFromStoragePath(ctx context.Context, storagePath string) (string, error) {
+	bookId, err := s.userBookRepo.GetBookIdFromStoragePath(ctx, storagePath)
+
+	if err != nil {
+		return "", err
+	}
+
+	return bookId, nil
+}
+
+func (s *BookService) DeleteBook(ctx context.Context, userBookId string) error {
+	return s.userBookRepo.DeleteUserBook(ctx, userBookId)
 }
