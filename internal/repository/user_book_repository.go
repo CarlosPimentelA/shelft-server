@@ -15,8 +15,7 @@ type UserBookRepository interface {
 	GetByUserBookId(ctx context.Context, userBookId string) (model.UserBook, error)
 	SaveUserBook(ctx context.Context, userBook model.UserBook) error
 	DeleteUserBook(ctx context.Context, userBookId string) error
-	UpdateProgressFromUserBook(ctx context.Context, userBookId string) error
-	ChangeToFavoriteUserBook(ctx context.Context, userBookId string) error
+	UpdateProgressFromUserBook(ctx context.Context, userBookId string, userId string, currentPage int) error
 	GetBookIdFromStoragePath(ctx context.Context, storagePath string) (string, error)
 	GetUserBookByBookId(ctx context.Context, userBookId string, userID string) (dto.UserBookResponse, error)
 	ToggleFavorites(ctx context.Context, userId string, userBookId string) (bool, error)
@@ -87,11 +86,6 @@ func (u *UserBookRepositorySQL) SaveUserBook(ctx context.Context, userBook model
 	return nil
 }
 
-// ChangeToFavoriteUserBook implements [UserBookRepository].
-func (u *UserBookRepositorySQL) ChangeToFavoriteUserBook(ctx context.Context, bookId string) error {
-	panic("unimplemented")
-}
-
 // DeleteUserBook implements [UserBookRepository].
 func (u *UserBookRepositorySQL) DeleteUserBook(ctx context.Context, userBookId string) error {
 	query := `
@@ -142,8 +136,20 @@ func (u *UserBookRepositorySQL) GetByUserBookId(ctx context.Context, userBookId 
 }
 
 // UpdateProgressFromUserBook implements [UserBookRepository].
-func (u *UserBookRepositorySQL) UpdateProgressFromUserBook(ctx context.Context, bookId string) error {
-	panic("unimplemented")
+func (u *UserBookRepositorySQL) UpdateProgressFromUserBook(ctx context.Context, userBookId string, userId string, currentPage int) error {
+	query := `
+	UPDATE user_books SET current_page = $1, last_opened = now() WHERE id = $2 AND user_id = $3
+	`
+
+	tag, err := u.db.Exec(ctx, query, currentPage, userBookId, userId)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return pgx.ErrNoRows
+	}
+
+	return nil
 }
 
 func (u *UserBookRepositorySQL) GetBookIdFromStoragePath(ctx context.Context, storagePath string) (string, error) {

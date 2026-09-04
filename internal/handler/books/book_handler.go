@@ -121,5 +121,23 @@ func (h *BookHandler) ToggleFavorites(w http.ResponseWriter, r *http.Request, us
 }
 
 func (h *BookHandler) UpdateProgress(w http.ResponseWriter, r *http.Request, userID string) {
+	var req dto.UpdateProgressRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
 
+	err := h.service.UpdateProgress(r.Context(), userID, r.PathValue("id"), req.CurrentPage)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			http.Error(w, "book not found", http.StatusNotFound)
+			return
+		} else {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			log.Printf("failed to update progress: %v", err)
+			http.Error(w, "failed to update progress", http.StatusInternalServerError)
+			return
+		}
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

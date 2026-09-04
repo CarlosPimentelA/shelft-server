@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"path/filepath"
@@ -168,4 +169,12 @@ func (s *BookService) GetBookById(ctx context.Context, userBookId string, userID
 
 func (s *BookService) ToggleFavorites(ctx context.Context, userId string, userBookId string) (bool, error) {
 	return s.userBookRepo.ToggleFavorites(ctx, userId, userBookId)
+}
+
+func (s *BookService) UpdateProgress(ctx context.Context, userId string, userBookId string, currentPage int) error {
+	if currentPage < 0 {
+		return errors.New("current page cannot be negative")
+	}
+
+	return s.userBookRepo.UpdateProgressFromUserBook(ctx, userBookId, userId, currentPage)
 }
