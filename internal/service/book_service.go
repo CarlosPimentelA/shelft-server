@@ -32,13 +32,27 @@ func NewBookService(bookRepo repository.BookRepository, userBookRepo repository.
 	}
 }
 
-func (s *BookService) GetBooks(ctx context.Context, userId string) ([]model.Book, error) {
+func (s *BookService) GetBooksFromUser(ctx context.Context, userId string) ([]dto.UserBookResponse, error) {
 	books, err := s.userBookRepo.GetAllBooksFromUser(ctx, userId)
 	if err != nil {
 		return nil, err
 	}
+	userBooks := make([]dto.UserBookResponse, 0, len(books))
 
-	return books, nil
+	for _, book := range books {
+		userBooks = append(userBooks, dto.UserBookResponse{
+			ID:          book.Id,
+			BookId:      book.BookId,
+			CurrentPage: book.CurrentPage,
+			IsFavorite:  book.IsFavorite,
+			LastOpened:  book.LastOpened,
+			Title:       book.Title,
+			Author:      book.Author,
+			PageCount:   book.PageCount,
+		})
+	}
+
+	return userBooks, nil
 }
 
 // Hacer refactor y sacar una funcion que me de una instancia del user book para evitar cumplir el DRY
@@ -146,4 +160,8 @@ func (s *BookService) getBookIdFromStoragePath(ctx context.Context, storagePath 
 
 func (s *BookService) DeleteBook(ctx context.Context, userBookId string) error {
 	return s.userBookRepo.DeleteUserBook(ctx, userBookId)
+}
+
+func (s *BookService) GetBookById(ctx context.Context, userBookId string, userID string) (dto.UserBookResponse, error) {
+	return s.userBookRepo.GetUserBookByBookId(ctx, userBookId, userID)
 }
