@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
@@ -17,6 +18,7 @@ type StorageClient struct {
 	s3                    *s3.Client
 	bucket                string
 	transfermanagerClient *transfermanager.Client
+	presignClient         *s3.PresignClient
 }
 
 func NewStorageClient(ctx context.Context, bucket string) (*StorageClient, error) {
@@ -40,7 +42,8 @@ func NewStorageClient(ctx context.Context, bucket string) (*StorageClient, error
 		o.Concurrency = 3
 	})
 
-	return &StorageClient{s3: s3Client, bucket: bucket, transfermanagerClient: tmClient}, nil
+	presignClient := s3.NewPresignClient(s3Client)
+	return &StorageClient{s3: s3Client, bucket: bucket, transfermanagerClient: tmClient, presignClient: presignClient}, nil
 }
 
 func (s *StorageClient) UploadFile(ctx context.Context, file io.Reader, key string) error {
@@ -72,4 +75,16 @@ func (s *StorageClient) DeleteFile(ctx context.Context, storagePath string) erro
 		return err
 	}
 	return nil
+}
+
+func (s *StorageClient) PresignGetURL(ctx context.Context, bucket, storagePath string, expiry time.Duration) (string, error) {
+	req, err := s.presignClient.PresignGetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(s.bucket),
+		Key:    aws.String(storagePath),
+	}, s3.WithPresignExpires(expiry))
+	if err != nil {
+		return "", fmt.Errorf("presigning url: %w", err)
+	}
+
+	return req.URL, nil
 }
