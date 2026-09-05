@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"pdf-reader/internal/dto"
 	"pdf-reader/internal/model"
@@ -163,8 +164,37 @@ func (s *BookService) DeleteBook(ctx context.Context, userBookId string) error {
 	return s.userBookRepo.DeleteUserBook(ctx, userBookId)
 }
 
-func (s *BookService) GetBookById(ctx context.Context, userBookId string, userID string) (dto.UserBookResponse, error) {
-	return s.userBookRepo.GetUserBookByBookId(ctx, userBookId, userID)
+func (s *BookService) GetBookById(ctx context.Context, userBookId string, userID string) (dto.UserBookSignUrlResponse, error) {
+	userBook, err := s.userBookRepo.GetUserBookByBookId(ctx, userBookId, userID)
+
+	if err != nil {
+		return dto.UserBookSignUrlResponse{}, err
+	}
+
+	book, err := s.bookRepo.GetByBookId(ctx, userBook.BookId)
+	if err != nil {
+		return dto.UserBookSignUrlResponse{}, err
+	}
+
+	signUrl, err := s.storage.PresignGetURL(ctx, os.Getenv("S3_BUCKET"), book.StoragePath, 10*time.Minute)
+
+	if err != nil {
+		return dto.UserBookSignUrlResponse{}, err
+	}
+
+	bookSignUrl := dto.UserBookSignUrlResponse{
+		ID:          userBookId,
+		BookId:      userBookId,
+		CurrentPage: userBook.CurrentPage,
+		IsFavorite:  userBook.IsFavorite,
+		LastOpened:  userBook.LastOpened,
+		Title:       userBook.Title,
+		Author:      userBook.Author,
+		PageCount:   userBook.PageCount,
+		ReadUrl:     signUrl,
+	}
+
+	return bookSignUrl, nil
 }
 
 func (s *BookService) ToggleFavorites(ctx context.Context, userId string, userBookId string) (bool, error) {
