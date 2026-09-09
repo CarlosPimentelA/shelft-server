@@ -53,5 +53,5 @@ func App() {
 	mux.Handle("PATCH /api/books/{id}/progress", auth.AuthenticateHandler(bookHandler.UpdateProgress))
 
 	// Levantar servidor
-	log.Fatal(http.ListenAndServe(":8080", withCORS(mux)))
+	log.Fatal(http.ListenAndServe(":8080", auth.WithCORS(mux)))
 }
