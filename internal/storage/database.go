@@ -6,6 +6,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -14,6 +15,14 @@ func NewDbPool(ctx context.Context) (*pgxpool.Pool, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parseando configuración: %w", err)
 	}
+
+	// Necesario porque nos conectamos al Transaction Pooler de Supabase
+	// (puerto 6543): en ese modo, cada query puede caer en una conexión
+	// física distinta del pool, y el caché de prepared statements de pgx
+	// choca con statements ya preparados por otra sesión. SimpleProtocol
+	// manda cada query como texto plano en vez de prepararlo, evitando el
+	// problema.
+	config.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
 
 	// Crear el pool con el contexto general de la app
 	pool, err := pgxpool.NewWithConfig(ctx, config)

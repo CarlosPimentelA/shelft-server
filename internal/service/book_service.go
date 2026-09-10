@@ -24,13 +24,15 @@ type BookService struct {
 	bookRepo     repository.BookRepository
 	userBookRepo repository.UserBookRepository
 	storage      storage.StorageClient
+	userRepo     repository.UserRepository
 }
 
-func NewBookService(bookRepo repository.BookRepository, userBookRepo repository.UserBookRepository, storage storage.StorageClient) *BookService {
+func NewBookService(bookRepo repository.BookRepository, userBookRepo repository.UserBookRepository, storage storage.StorageClient, userRepo repository.UserRepository) *BookService {
 	return &BookService{
 		bookRepo:     bookRepo,
 		userBookRepo: userBookRepo,
 		storage:      storage,
+		userRepo:     userRepo,
 	}
 }
 
@@ -58,66 +60,78 @@ func (s *BookService) GetBooksFromUser(ctx context.Context, userId string) ([]dt
 }
 
 // Hacer refactor y sacar una funcion que me de una instancia del user book para evitar cumplir el DRY
-func (s *BookService) AddBook(ctx context.Context, bookRequest dto.CreateBookRequest, userId string, file io.ReadSeeker) error {
+func (s *BookService) AddBook(ctx context.Context, bookRequest dto.CreateBookRequest, clerkUserID string, file io.ReadSeeker) error {
 
 	bookHash, err := getBookHash(file)
-
 	if err != nil {
-		return err
-	}
-
-	storagePath := generateS3Key(userId, bookHash, bookRequest.Title)
-
-	pageCount, err := getPageCount(file)
-
-	if err != nil {
-		return err
+		return fmt.Errorf("error calculando hash: %w", err)
 	}
 
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
-		return fmt.Errorf("error reseteando archivo: %w", err)
+		return fmt.Errorf("error reseteando archivo antes de contar páginas: %w", err)
 	}
 
-	// Verificar que el libro no exista en el storage
-	existsBook, err := s.isBookInStorage(ctx, bookHash)
-
+	pageCount, err := getPageCount(file)
 	if err != nil {
-		return err
+		return fmt.Errorf("error contando páginas: %w", err)
 	}
 
-	if existsBook == true {
-		// Obtener ID del libro
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return fmt.Errorf("error reseteando archivo antes de subir: %w", err)
+	}
+
+	// Necesitamos el UUID interno del usuario, no el clerk_user_id,
+	// porque user_books.user_id referencia a users.id.
+	internalUserID, err := s.userRepo.GetIdByClerkId(ctx, clerkUserID)
+	if err != nil {
+		return fmt.Errorf("error resolviendo usuario: %w", err)
+	}
+
+	// Verificar que el libro no exista ya en el storage (dedupe por hash)
+	existsBook, err := s.isBookInStorage(ctx, bookHash)
+	if err != nil {
+		return fmt.Errorf("error verificando existencia del libro: %w", err)
+	}
+
+	if existsBook {
 		bookId, err := s.bookRepo.GetBookIdByHash(ctx, bookHash)
 		if err != nil {
-			return err
+			return fmt.Errorf("error obteniendo libro existente: %w", err)
 		}
 
-		// Crear una instancia del usuario para ese libro
 		userBook := model.UserBook{
-			UserId:     userId,
+			UserId:     internalUserID.String(),
 			BookId:     bookId,
 			LastOpened: time.Now(),
 		}
-		// Guardar el userBook
-		s.userBookRepo.SaveUserBook(ctx, userBook)
+
+		if err := s.userBookRepo.SaveUserBook(ctx, userBook); err != nil {
+			return fmt.Errorf("error vinculando libro existente al usuario: %w", err)
+		}
+
+		return nil // <- clave: cortar acá para no seguir de largo
 	}
 
-	// Obtener ID del libro
+	storagePath := generateS3Key(clerkUserID, bookHash, bookRequest.Title)
 	bookId := uuid.New().String()
 
-	// Crear una instancia del usuario para ese libro
+	if err := s.storage.UploadFile(ctx, file, storagePath); err != nil {
+		return fmt.Errorf("error subiendo archivo: %w", err)
+	}
+
+	if err := s.bookRepo.AddBook(ctx, bookRequest, bookId, bookHash, pageCount, storagePath); err != nil {
+		return fmt.Errorf("error guardando libro: %w", err)
+	}
+
 	userBook := model.UserBook{
-		UserId:     userId,
+		UserId:     internalUserID.String(),
 		BookId:     bookId,
 		LastOpened: time.Now(),
 	}
 
-	// Guardar el libro
-	// Guardar el userBook
-	// Guardar el file
-	s.storage.UploadFile(ctx, file, storagePath)
-	s.bookRepo.AddBook(ctx, bookRequest, bookId, bookHash, pageCount, storagePath)
-	s.userBookRepo.SaveUserBook(ctx, userBook)
+	if err := s.userBookRepo.SaveUserBook(ctx, userBook); err != nil {
+		return fmt.Errorf("error vinculando libro al usuario: %w", err)
+	}
 
 	return nil
 }
@@ -160,8 +174,8 @@ func (s *BookService) getBookIdFromStoragePath(ctx context.Context, storagePath 
 	return bookId, nil
 }
 
-func (s *BookService) DeleteBook(ctx context.Context, userBookId string) error {
-	return s.userBookRepo.DeleteUserBook(ctx, userBookId)
+func (s *BookService) DeleteBook(ctx context.Context, userBookId string, userId string) error {
+	return s.userBookRepo.DeleteUserBook(ctx, userBookId, userId)
 }
 
 func (s *BookService) GetBookById(ctx context.Context, userBookId string, userID string) (dto.UserBookSignUrlResponse, error) {
@@ -184,7 +198,7 @@ func (s *BookService) GetBookById(ctx context.Context, userBookId string, userID
 
 	bookSignUrl := dto.UserBookSignUrlResponse{
 		ID:          userBookId,
-		BookId:      userBookId,
+		BookId:      userBook.BookId,
 		CurrentPage: userBook.CurrentPage,
 		IsFavorite:  userBook.IsFavorite,
 		LastOpened:  userBook.LastOpened,

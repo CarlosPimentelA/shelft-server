@@ -83,7 +83,23 @@ func (b *BookRepositorySQL) GetAll(ctx context.Context) ([]model.Book, error) {
 
 // GetByBookId implements [BookRepository].
 func (b *BookRepositorySQL) GetByBookId(ctx context.Context, bookId string) (model.Book, error) {
-	panic("unimplemented")
+	query := `
+	SELECT id, title, hash, author, page_count, storage_path, created_at
+	FROM books
+	WHERE id = $1;
+	`
+
+	rows, err := b.db.Query(ctx, query, bookId)
+	if err != nil {
+		return model.Book{}, err
+	}
+
+	book, err := pgx.CollectOneRow(rows, pgx.RowToStructByNameLax[model.Book])
+	if err != nil {
+		return model.Book{}, fmt.Errorf("error collecting book row: %w", err)
+	}
+
+	return book, nil
 }
 
 // UpdateProgressFromBook implements [BookRepository].

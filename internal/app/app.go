@@ -39,8 +39,8 @@ func App() {
 	// Configurar servicios
 	bookRepo := repository.NewBookRepository(pool)
 	userBookRepo := repository.NewUserBookRepository(pool)
-	bookService := service.NewBookService(bookRepo, userBookRepo, *storage)
 	userRepo := repository.NewRepository(pool)
+	bookService := service.NewBookService(bookRepo, userBookRepo, *storage, *userRepo)
 	userService := service.NewService(userRepo)
 	bookHandler := handler.NewBookHandler(bookService)
 
@@ -51,7 +51,7 @@ func App() {
 	mux.Handle("GET /api/books/{id}", auth.AuthenticateHandler(userService, bookHandler.GetBookById))
 	mux.Handle("POST /api/books", auth.AuthenticateHandler(userService, bookHandler.AddBook))
 	mux.Handle("DELETE /api/books/{id}", auth.AuthenticateHandler(userService, bookHandler.DeleteBook))
-	mux.Handle("PATCH /api/books/{user_book_id}/favorites", auth.AuthenticateHandler(userService, bookHandler.ToggleFavorites))
+	mux.Handle("PATCH /api/books/{id}/favorites", auth.AuthenticateHandler(userService, bookHandler.ToggleFavorites))
 	mux.Handle("PATCH /api/books/{id}/progress", auth.AuthenticateHandler(userService, bookHandler.UpdateProgress))
 
 	// Levantar servidor

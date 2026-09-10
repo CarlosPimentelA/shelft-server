@@ -14,7 +14,7 @@ type UserBookRepository interface {
 	GetAllBooksFromUser(ctx context.Context, userId string) ([]model.UserBook, error)
 	GetByUserBookId(ctx context.Context, userBookId string) (model.UserBook, error)
 	SaveUserBook(ctx context.Context, userBook model.UserBook) error
-	DeleteUserBook(ctx context.Context, userBookId string) error
+	DeleteUserBook(ctx context.Context, userBookId string, userId string) error
 	UpdateProgressFromUserBook(ctx context.Context, userBookId string, userId string, currentPage int) error
 	GetBookIdFromStoragePath(ctx context.Context, storagePath string) (string, error)
 	GetUserBookByBookId(ctx context.Context, userBookId string, userID string) (dto.UserBookResponse, error)
@@ -28,10 +28,13 @@ type UserBookRepositorySQL struct {
 // ToggleFavorites implements [UserBookRepository].
 func (u *UserBookRepositorySQL) ToggleFavorites(ctx context.Context, userId string, userBookId string) (bool, error) {
 	query := `
-	UPDATE user_books
+	UPDATE user_books ub
 	SET is_favorite = NOT is_favorite
-	WHERE id = $1 AND user_id = $2
-	RETURNING is_favorite
+	FROM users u
+	WHERE ub.id = $1
+	  AND ub.user_id = u.id
+	  AND u.clerk_user_id = $2
+	RETURNING ub.is_favorite
 	`
 
 	var isFavorite bool
@@ -49,7 +52,8 @@ func (u *UserBookRepositorySQL) GetUserBookByBookId(ctx context.Context, userBoo
 	       b.title, b.author, b.page_count
 	FROM user_books ub
 	JOIN books b ON b.id = ub.book_id
-	WHERE ub.id = $1 AND ub.user_id = $2
+	JOIN users u ON u.id = ub.user_id
+	WHERE ub.id = $1 AND u.clerk_user_id = $2
 	`
 
 	rows, err := u.db.Query(ctx, query, userBookId, userID)
@@ -57,7 +61,7 @@ func (u *UserBookRepositorySQL) GetUserBookByBookId(ctx context.Context, userBoo
 		return dto.UserBookResponse{}, err
 	}
 
-	userBook, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[dto.UserBookResponse])
+	userBook, err := pgx.CollectOneRow(rows, pgx.RowToStructByNameLax[dto.UserBookResponse])
 	if err != nil {
 		return dto.UserBookResponse{}, err
 	}
@@ -87,14 +91,21 @@ func (u *UserBookRepositorySQL) SaveUserBook(ctx context.Context, userBook model
 }
 
 // DeleteUserBook implements [UserBookRepository].
-func (u *UserBookRepositorySQL) DeleteUserBook(ctx context.Context, userBookId string) error {
+func (u *UserBookRepositorySQL) DeleteUserBook(ctx context.Context, userBookId string, userId string) error {
 	query := `
-	DELETE FROM books WHERE book_id = $1
+	DELETE FROM user_books ub
+	USING users u
+	WHERE ub.id = $1
+	  AND ub.user_id = u.id
+	  AND u.clerk_user_id = $2
 	`
 
-	_, err := u.db.Exec(ctx, query, userBookId)
+	tag, err := u.db.Exec(ctx, query, userBookId, userId)
 	if err != nil {
-		return err
+		return fmt.Errorf("error deleting user book: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("user book not found or not owned by user")
 	}
 
 	return nil
@@ -103,7 +114,13 @@ func (u *UserBookRepositorySQL) DeleteUserBook(ctx context.Context, userBookId s
 // GetAllBooksFromUser implements [UserBookRepository].
 func (u *UserBookRepositorySQL) GetAllBooksFromUser(ctx context.Context, userId string) ([]model.UserBook, error) {
 	query := `
-	SELECT * FROM books WHERE user_id = $1;
+	SELECT
+		ub.id, ub.book_id, ub.current_page, ub.is_favorite, ub.last_opened,
+		b.title, b.author, b.page_count
+	FROM user_books ub
+	INNER JOIN books b ON b.id = ub.book_id
+	INNER JOIN users u ON u.id = ub.user_id
+	WHERE u.clerk_user_id = $1;
 	`
 
 	rows, err := u.db.Query(ctx, query, userId)
@@ -111,7 +128,7 @@ func (u *UserBookRepositorySQL) GetAllBooksFromUser(ctx context.Context, userId 
 		return nil, err
 	}
 
-	books, err := pgx.CollectRows(rows, pgx.RowToStructByName[model.UserBook])
+	books, err := pgx.CollectRows(rows, pgx.RowToStructByNameLax[model.UserBook])
 	if err != nil {
 		return nil, fmt.Errorf("error collecting book rows: %w", err)
 	}
@@ -135,18 +152,19 @@ func (u *UserBookRepositorySQL) GetByUserBookId(ctx context.Context, userBookId 
 	return userBook, nil
 }
 
-// UpdateProgressFromUserBook implements [UserBookRepository].
-func (u *UserBookRepositorySQL) UpdateProgressFromUserBook(ctx context.Context, userBookId string, userId string, currentPage int) error {
+func (u *UserBookRepositorySQL) UpdateProgressFromUserBook(ctx context.Context, userBookId string, userID string, currentPage int) error {
 	query := `
-	UPDATE user_books SET current_page = $1, last_opened = now() WHERE id = $2 AND user_id = $3
+	UPDATE user_books ub
+	SET current_page = $3, last_opened = NOW()
+	FROM users u
+	WHERE ub.id = $1
+	  AND ub.user_id = u.id
+	  AND u.clerk_user_id = $2;
 	`
 
-	tag, err := u.db.Exec(ctx, query, currentPage, userBookId, userId)
+	_, err := u.db.Exec(ctx, query, userBookId, userID, currentPage)
 	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() == 0 {
-		return pgx.ErrNoRows
+		return fmt.Errorf("error updating progress: %w", err)
 	}
 
 	return nil

@@ -43,6 +43,7 @@ func (h *BookHandler) GetBookById(w http.ResponseWriter, r *http.Request, userID
 			http.Error(w, "book not found", http.StatusNotFound)
 			return
 		}
+		log.Printf("failed to get book: id=%s userId=%s err=%v", r.PathValue("id"), userID, err)
 		http.Error(w, "failed to get book", http.StatusInternalServerError)
 		return
 	}
@@ -95,7 +96,7 @@ func (h *BookHandler) AddBook(w http.ResponseWriter, r *http.Request, userID str
 }
 
 func (h *BookHandler) DeleteBook(w http.ResponseWriter, r *http.Request, userID string) {
-	if err := h.service.DeleteBook(r.Context(), r.PathValue("id")); err != nil {
+	if err := h.service.DeleteBook(r.Context(), r.PathValue("id"), userID); err != nil {
 		http.Error(w, "failed to delete book", http.StatusInternalServerError)
 		return
 	}
@@ -126,7 +127,6 @@ func (h *BookHandler) UpdateProgress(w http.ResponseWriter, r *http.Request, use
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
-
 	err := h.service.UpdateProgress(r.Context(), userID, r.PathValue("id"), req.CurrentPage)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

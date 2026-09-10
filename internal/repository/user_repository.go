@@ -2,8 +2,11 @@ package repository
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -33,5 +36,20 @@ func (r *UserRepository) GetOrCreate(ctx context.Context, clerkUserID, displayNa
 	if err != nil {
 		return uuid.Nil, err
 	}
+	return id, nil
+}
+
+func (r *UserRepository) GetIdByClerkId(ctx context.Context, clerkUserID string) (uuid.UUID, error) {
+	query := `SELECT id FROM users WHERE clerk_user_id = $1;`
+
+	var id uuid.UUID
+	err := r.db.QueryRow(ctx, query, clerkUserID).Scan(&id)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return uuid.Nil, fmt.Errorf("usuario no encontrado: clerk_user_id=%s", clerkUserID)
+		}
+		return uuid.Nil, fmt.Errorf("error consultando usuario: %w", err)
+	}
+
 	return id, nil
 }

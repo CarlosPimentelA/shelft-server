@@ -48,7 +48,7 @@ func NewStorageClient(ctx context.Context, bucket string) (*StorageClient, error
 
 func (s *StorageClient) UploadFile(ctx context.Context, file io.Reader, key string) error {
 	tmClient := transfermanager.New(s.s3, func(o *transfermanager.Options) {
-		o.PartSizeBytes = 64 * 1024 * 1024
+		o.PartSizeBytes = 8 * 1024 * 1024
 		o.Concurrency = 3
 	})
 
